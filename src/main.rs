@@ -1,6 +1,5 @@
 //! AzurPilot 桌面启动器入口与通用辅助功能。
-//! React 页面通过 launcher 状态控制器驱动启动、停止、修复和显式自更新；
-//! windows 保留 WebUI 标题栏与文件保存注入，updater 负责校验和平台替换。
+//! 本地启动器只检查已有环境，不负责在线部署或自更新。
 
 // 在 Windows 上不创建默认控制台窗口
 #![windows_subsystem = "windows"]
@@ -14,13 +13,10 @@ mod backend_env;
 /// Windows 后端 Job：回收工作进程，同时允许模拟器显式脱离。
 #[cfg(windows)]
 mod backend_process;
-mod cancel;
 /// 后端 WebUI v1 本机控制通道：托盘查询实例与启停调度器。
 mod control_api;
 mod format_util;
 mod fs_util;
-/// Rust 自身的 HTTP/3 优先联网与安全回退。
-mod http_client;
 /// 多语言（i18n）初始化与本地化支持。
 mod i18n;
 mod launcher;
@@ -29,10 +25,6 @@ mod launcher_control;
 mod launcher_protocol;
 /// 连接错误的 zsui 原生弹窗（Windows；非 Windows 由 React 弹窗负责）。
 mod native_dialog;
-/// 后端前端构建所需的 Node.js 检测与便携运行时自动下载。
-mod nodejs;
-/// 设置页的「检查网络」：DNS 解析与 HTTPS 连通性诊断。
-mod network_diagnose;
 /// 平台原生通知与点击回调。
 mod notify;
 /// “阻止计算机自动睡眠”设置对应的三平台电源锁。
@@ -42,13 +34,11 @@ mod progress;
 /// 启动器行为设置：SQLite 存储、Tauri 命令与开机自启副作用。
 mod settings;
 mod sources;
-mod task_process;
 /// Windows 托盘右键自绘弹窗菜单（原生 HMENU 不可定制样式）。
 mod tray_menu;
 mod updater;
 mod windows;
 use windows::*;
-mod components;
 /// 后端崩溃报告：退出码人话映射与日志详情提取。
 mod crash_report;
 /// 首次部署、组件更新与后端配置。
@@ -64,8 +54,7 @@ i18n!("locales", fallback = "en");
 
 use anyhow::{anyhow, Context, Result};
 use base64::{prelude::BASE64_STANDARD, Engine};
-use chrono::{DateTime, FixedOffset, Local, Utc};
-use reqwest::header::DATE;
+use chrono::Local;
 use rust_i18n::t;
 use std::{
     fs,
@@ -99,7 +88,6 @@ const BACKEND_NAVIGATION_TIMEOUT: Duration = Duration::from_secs(10);
 /// 所有 WebView 窗口统一使用的 User-Agent（伪装为 Electron 40）。
 /// 由 build.rs 从 tauri.conf.json 的 UA 模板注入版本后写入，单一来源。
 const WEBVIEW_USER_AGENT: &str = env!("AZURPILOT_WEBVIEW_UA");
-const TIME_BOMB_CONFIG_SOURCE: &str = include_str!("../Cargo.toml");
 /// 请求"启动后最小化到托盘"的命令行参数。
 const START_MINIMIZED_ARGS: &[&str] = &["--start-minimized", "/start-minimized"];
 
@@ -153,20 +141,6 @@ fn redacted_url_log(url: &Url) -> String {
     out
 }
 
-/// 时间炸弹配置：到期时间、网络时间来源 URL 与过期提示文案。
-///
-/// 由 Cargo.toml 的 package.metadata.azurpilot.time-bomb 段解析而来；
-/// 未启用时间炸弹时整体缺省（None）。
-#[derive(Clone, Debug)]
-struct TimeBombConfig {
-    /// 到期时间：RFC 3339 解析为带固定时区的时间，网络时间不早于该值即过期。
-    expires_at: DateTime<FixedOffset>,
-    /// 用于获取"可信当前时间"的 URL，取其 HTTP Date 响应头判断。
-    network_time_url: String,
-    /// 过期后弹窗展示的提示文案。
-    message: String,
-}
-
 #[cfg(target_os = "macos")]
 fn tray_icon_for_platform() -> Image<'static> {
     info!("Loading macOS tray icon from embedded bytes...");
@@ -198,119 +172,6 @@ fn tray_icon_for_platform() -> Image<'static> {
     })
 }
 
-fn time_bomb_config() -> Result<Option<TimeBombConfig>> {
-    let Some(section) = cargo_toml_section("package.metadata.azurpilot.time-bomb") else {
-        return Ok(None);
-    };
-    // enabled 字段缺省按 false 处理：解析不到就当作未启用时间炸弹。
-    let enabled = cargo_toml_value(section, "enabled")
-        .and_then(|value| value.parse::<bool>().ok())
-        .unwrap_or(false);
-    if !enabled {
-        return Ok(None);
-    }
-
-    let expires_at = cargo_toml_value(section, "expires-at")
-        .ok_or_else(|| anyhow!(t!("errors.time_bomb_not_configured")))?;
-    let expires_at = DateTime::parse_from_rfc3339(&expires_at)
-        .map_err(|err| anyhow!(t!("errors.time_bomb_format_error", error = err.to_string())))?;
-    // network-time-url 与 message 均有内置默认值，缺省也能工作。
-    let network_time_url = cargo_toml_value(section, "network-time-url")
-        .unwrap_or_else(|| "https://www.gstatic.com/generate_204".to_owned());
-    let message = cargo_toml_value(section, "message")
-        .unwrap_or_else(|| t!("errors.time_bomb_expired").to_string());
-
-    Ok(Some(TimeBombConfig {
-        expires_at,
-        network_time_url,
-        message,
-    }))
-}
-
-/// 在内嵌 Cargo.toml 文本中定位 `[section_name]` 段，返回段体文本
-/// （到下一个段头或文件末尾为止）。找不到段时返回 None。
-///
-/// 采用手写查找而非完整 TOML 库：仅需读取一个已知段，避免额外依赖。
-fn cargo_toml_section(section_name: &str) -> Option<&'static str> {
-    let header = format!("[{section_name}]");
-    let start = TIME_BOMB_CONFIG_SOURCE.find(&header)? + header.len();
-    let rest = &TIME_BOMB_CONFIG_SOURCE[start..];
-    let end = rest.find("\n[").unwrap_or(rest.len());
-    Some(&rest[..end])
-}
-
-/// 在 TOML 段文本中按行查找 `key = value`，返回去掉两侧引号后的字符串值。
-///
-/// 只处理单行简单键值：`#` 之后视为注释；找不到 key 时返回 None。
-fn cargo_toml_value(section: &str, key: &str) -> Option<String> {
-    for line in section.lines() {
-        let line = line
-            .split_once('#')
-            .map(|(left, _)| left)
-            .unwrap_or(line)
-            .trim();
-        let Some((left, right)) = line.split_once('=') else {
-            continue;
-        };
-        if left.trim() != key {
-            continue;
-        }
-        let value = right.trim();
-        return Some(
-            value
-                .strip_prefix('"')
-                .and_then(|value| value.strip_suffix('"'))
-                .unwrap_or(value)
-                .to_owned(),
-        );
-    }
-    None
-}
-
-/// 判断时间炸弹是否已过期。
-///
-/// # Returns
-/// 已过期返回 Some(配置的提示文案)；未配置或未过期返回 Ok(None)。
-///
-/// # Errors
-/// 配置解析或网络时间获取失败时返回 Err（调用方会告警并放行启动）。
-fn time_bomb_expiration_message() -> Result<Option<String>> {
-    let Some(config) = time_bomb_config()? else {
-        return Ok(None);
-    };
-    let network_time = fetch_network_time(&config.network_time_url)?;
-    if network_time >= config.expires_at.with_timezone(&Utc) {
-        Ok(Some(config.message))
-    } else {
-        Ok(None)
-    }
-}
-
-/// 从指定 URL 的 HTTP Date 响应头获取"可信"网络时间。
-///
-/// 直接读取响应头而非解析响应体，可复用任意轻量端点（如 gstatic 的
-/// generate_204），无需依赖专门的授时服务。
-///
-/// # Errors
-/// 请求失败、响应缺少 Date 头或 Date 头不是合法 RFC 2822 时间时返回 Err。
-fn fetch_network_time(url: &str) -> Result<DateTime<Utc>> {
-    // 5 秒超时并禁用系统代理：取的是响应头时间，必须直连目标服务器，
-    // 避免代理故障拖慢启动或干扰结果。
-    let client = http_client::Client::builder()
-        .timeout(Duration::from_secs(5))
-        .no_proxy()
-        .build()?;
-    let response = client.get(url).send()?.error_for_status()?;
-    let date_header = response
-        .headers()
-        .get(DATE)
-        .ok_or_else(|| anyhow!(t!("errors.network_time_missing")))?
-        .to_str()?;
-    Ok(DateTime::parse_from_rfc2822(date_header)?.with_timezone(&Utc))
-}
-
-/// 构造更新请求的公共 HTTP 头：伪装成 Chrome 浏览器并附带语言偏好，
-/// 以通过 CDN/网关的默认访问规则。
 fn launcher_arg_present(flags: &[&str]) -> bool {
     std::env::args().skip(1).any(|arg| {
         let arg = arg.to_ascii_lowercase();
@@ -860,28 +721,6 @@ mod tests {
 
     use super::*;
     use tempfile::Builder as TempDirBuilder;
-
-    /// 时间炸弹段 enabled 时应能解析出配置（且与 enabled 值一致）。
-    #[test]
-    fn test_time_bomb_config_parses_when_enabled() {
-        let section =
-            cargo_toml_section("package.metadata.azurpilot.time-bomb").expect("section exists");
-        let enabled = cargo_toml_value(section, "enabled").as_deref() == Some("true");
-        let config = time_bomb_config().expect("time bomb config parses");
-        assert_eq!(config.is_some(), enabled);
-    }
-
-    /// cargo_toml_value 应能读到 expires-at 与中文 message 字段。
-    #[test]
-    fn test_cargo_toml_value_reads_time_bomb_fields() {
-        let section =
-            cargo_toml_section("package.metadata.azurpilot.time-bomb").expect("section exists");
-        assert!(cargo_toml_value(section, "expires-at").is_some());
-        assert_eq!(
-            Some("测试已结束，请安装正式版".to_owned()),
-            cargo_toml_value(section, "message")
-        );
-    }
 
     /// 截断日志文件应把已存在的旧内容清空。
     #[test]

@@ -554,79 +554,9 @@ pub(crate) fn settings_set(
             return Err(error.to_string());
         }
     }
-    if previous.update_channel != settings.update_channel {
-        // 通道切换后立即静默检查一次更新，结果反映到首页，由用户手动确认安装。
-        controller.request_update_check();
-    }
-    if previous.skip_update != settings.skip_update {
-        // 立即放行/重新封锁启动门禁，再跑一次检查同步首页的更新提示。
-        controller.sync_skip_update(settings.skip_update);
-        controller.request_update_check();
-    }
     crate::i18n::apply_override(settings.language.as_deref());
     let saved = store.get();
-    if previous.use_mirror_chyan != saved.use_mirror_chyan
-        || previous.mirror_chyan_cdk != saved.mirror_chyan_cdk
-    {
-        if let Err(error) = sync_mirror_chyan_to_deploy_yaml(
-            &crate::setup::azurpilot_repo_dir(),
-            saved.use_mirror_chyan,
-            saved.mirror_chyan_cdk.as_deref(),
-        ) {
-            warn!("Failed to sync MirrorChyan settings to config/deploy.yaml: {error:#}");
-        }
-    }
     Ok(saved)
-}
-
-/// 在系统浏览器打开 Mirror 酱官网。
-#[tauri::command]
-pub(crate) fn settings_open_mirror_chyan(window: tauri::WebviewWindow) -> Result<(), String> {
-    const MIRROR_CHYAN_WEBSITE: &str = "https://mirrorchyan.com/?source=azurpilot_launcher_settings";
-
-    crate::launcher::authorize(&window, true)?;
-    #[cfg(target_os = "windows")]
-    {
-        use std::ptr::{null, null_mut};
-        use winapi::um::{shellapi::ShellExecuteW, winuser::SW_SHOWNORMAL};
-
-        let url: Vec<u16> = MIRROR_CHYAN_WEBSITE.encode_utf16().chain([0]).collect();
-        // 将网址交给 Windows 注册的 HTTPS 协议处理程序。
-        let status = unsafe {
-            ShellExecuteW(
-                null_mut(),
-                null(),
-                url.as_ptr(),
-                null(),
-                null(),
-                SW_SHOWNORMAL,
-            )
-        } as isize;
-        if status <= 32 {
-            return Err(rust_i18n::t!("errors.open_mirror_chyan_failed", error = status.to_string())
-                .into_owned());
-        }
-        Ok(())
-    }
-    #[cfg(unix)]
-    {
-        use crate::window_util::CreateNoWindow;
-        use std::process::Command;
-
-        #[cfg(target_os = "macos")]
-        let program = "open";
-        #[cfg(not(target_os = "macos"))]
-        let program = "xdg-open";
-        Command::new(program)
-            .arg(MIRROR_CHYAN_WEBSITE)
-            .create_no_window()
-            .spawn()
-            .map(|_| ())
-            .map_err(|error| {
-                rust_i18n::t!("errors.open_mirror_chyan_failed", error = error.to_string())
-                    .into_owned()
-            })
-    }
 }
 
 /// 将 Mirror 酱配置同步到支持它的本体部署脚本。首次部署前仅保存在启动器数据库中。

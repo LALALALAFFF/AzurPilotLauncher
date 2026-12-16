@@ -7,6 +7,7 @@ const CONTROL: &[&str] = &[
     "launcher_deploy",
     "launcher_stop",
     "launcher_repair",
+    "launcher_core_versions",
     "launcher_check_update",
     "launcher_install_update",
     "launcher_open_webui",

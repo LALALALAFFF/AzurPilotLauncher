@@ -1,3 +1,4 @@
+import { useCoreVersions } from "./CoreVersions";
 // Content rank: launch action > service/task status > version and logs.
 // WinUI 3 / Fluent 2 look via official @fluentui/react-components; layout
 // tokens (Mica backdrop, hero ramp, spacing) stay in launcher.module.css.
@@ -274,6 +275,7 @@ export function App({ defaultAccentColor = "#4cc2ff" }: { defaultAccentColor?: s
     mainAction === "launcher_repair"
       ? setDialog("repair")
       : void act(mainAction);
+  const versions = useCoreVersions(!!state?.can_check && !pending, !!state?.can_start, () => void act("launcher_start"));
   const MainIcon = mainIcons[mainAction];
   // 空闲态去掉面板卡片，只在右下角保留主操作按钮。
   // 后端运行中不视为空闲：面板承载停止服务与禁用态修复入口。
@@ -422,21 +424,12 @@ export function App({ defaultAccentColor = "#4cc2ff" }: { defaultAccentColor?: s
         </header>
       <main className={styles.main}>
         <section className={styles.hero} />
+        {versions.dialog}
         {idle || launching ? (
           <div className={styles.idleBar}>
             <div className={styles.secondaryActions}>
-              <Button
-                  appearance="transparent"
-                  size="small"
-                  icon={<Wrench16Regular />}
-                  onClick={() => setDialog("repair")}
-                  disabled={pending || !state?.can_repair}
-                  title={
-                    state?.backend_running ? t("repair_disabled") : t("repair")
-                  }
-                >
-                  {t("repair")}
-                </Button>
+                {versions.buttons}
+
               <Button
                 appearance="transparent"
                 size="small"
@@ -529,18 +522,8 @@ export function App({ defaultAccentColor = "#4cc2ff" }: { defaultAccentColor?: s
           </section>
           <div className={styles.actions}>
               <div className={styles.secondaryActions}>
-                <Button
-                    appearance="transparent"
-                    size="small"
-                    icon={<Wrench16Regular />}
-                    onClick={() => setDialog("repair")}
-                    disabled={pending || !state?.can_repair}
-                    title={
-                      state?.backend_running ? t("repair_disabled") : t("repair")
-                    }
-                  >
-                    {t("repair")}
-                  </Button>
+                {versions.buttons}
+
                 {state?.can_stop && (
                   <Button
                     appearance="transparent"

@@ -106,11 +106,7 @@ impl WebuiLaunchConfig {
             .and_then(|deploy| deploy.get("Webui"));
 
         Self {
-            host: webui
-                .and_then(|webui| webui.get("WebuiHost"))
-                .and_then(value_as_string)
-                .filter(|value| !value.trim().is_empty())
-                .unwrap_or_else(|| "127.0.0.1".to_owned()),
+            host: "127.0.0.1".to_owned(),
             port: webui
                 .and_then(|webui| webui.get("WebuiPort"))
                 .and_then(value_as_u16)
@@ -119,10 +115,7 @@ impl WebuiLaunchConfig {
                 .and_then(|webui| webui.get("Password"))
                 .and_then(value_as_string)
                 .filter(|value| !value.trim().is_empty()),
-            cdn: webui
-                .and_then(|webui| webui.get("CDN"))
-                .and_then(value_as_bool)
-                .unwrap_or(false),
+            cdn: false,
             ssl_key: webui
                 .and_then(|webui| webui.get("WebuiSSLKey"))
                 .and_then(value_as_string)

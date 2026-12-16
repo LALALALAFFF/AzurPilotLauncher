@@ -1,0 +1,22 @@
+.versions {
+  width: min(460px, 80vw);
+  border: 0;
+  border-radius: 14px;
+  padding: 24px;
+  color: #172c42;
+  background: #f8fbff;
+  box-shadow: 0 12px 50px #081d3940;
+  overflow-wrap: anywhere;
+  font: 14px/1.6 system-ui, sans-serif;
+}
+.versions::backdrop { background: #07172d80; }
+.versions h2 { margin: 0 0 18px; font-size: 20px; }
+.versions footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.versions select { width: 100%; padding: 8px; margin-top: 6px; }
+.versions button, .version-action {
+  cursor: pointer; border: 1px solid #bacbdb; border-radius: 7px;
+  padding: 8px 12px; background: #fffffff2; color: #183c60; font-weight: 600;
+}
+.versions button:hover, .version-action:hover { background: #e0efff; }
+.versions button.confirm { background: #1265ad; color: white; }
+.versions button:disabled { opacity: .5; cursor: default; }
