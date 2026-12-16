@@ -1018,7 +1018,9 @@ pub(crate) fn run() -> Result<()> {
         }
     }
     setup_environment()?;
-    let _log_guard = initialize_logging()?;
+    let _log_guard = initialize_logging().map_err(|error| {
+        eprintln!("Launcher file logging unavailable: {error:#}");
+    }).ok();
     crate::i18n::init();
     let allow_exit = Arc::new(AtomicBool::new(false));
     let allow_for_setup = allow_exit.clone();

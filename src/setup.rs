@@ -24,10 +24,16 @@ pub fn azurpilot_repo_dir() -> PathBuf {
 
 pub fn setup_environment() -> Result<()> {
     let root = azurpilot_repo_dir();
-    if root.is_dir() {
-        std::env::set_current_dir(&root)?;
+    // Finder may start the app in read-only / before the core is installed.
+    if root.is_dir() && std::env::set_current_dir(&root).is_ok() {
         prepend_path_to_env("PATH", venv_bin_dir());
         prepend_path_to_env("PATH", root.join(".azurpilot/tools/adb"));
+    } else {
+        let base = dirs::data_local_dir()
+            .ok_or_else(|| anyhow::anyhow!("找不到用户应用数据目录"))?
+            .join("AzurPilot").join("launcher");
+        fs::create_dir_all(&base)?;
+        std::env::set_current_dir(base)?;
     }
     Ok(())
 }
