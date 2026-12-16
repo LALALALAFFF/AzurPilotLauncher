@@ -19,6 +19,10 @@ splash:
   startup_complete: "Startup complete!"
 
 setup:
+  downloading_core_title: "Download core source"
+  downloading_core_detail: "Fetching the AzurPilot core from your GitHub repository."
+  installing_adb_title: "Install ADB"
+  installing_adb_detail: "Downloading Android platform-tools."
   preparing_workspace: "Preparing workspace"
   cleaning_cache: "Cleaning cache and checking local environment."
   checking_env: "Checking local environment..."
@@ -293,9 +297,9 @@ launcher:
   source_tsinghua: "Tsinghua University"
   source_tencent: "Tencent Cloud"
   source_huawei: "Huawei Cloud"
-  deploy: "Check again"
-  deploy_hint: "Prepare the local core and .venv, then check again."
-  deploying: "Deploying"
+  deploy: "Install core"
+  deploy_hint: "Full builds install offline. Small builds download the core and its dependencies."
+  deploying: "Installing core"
   deploy_failed: "Deployment failed"
   deploy_done: "Deployment complete. Click Run to start."
   home: "Home"

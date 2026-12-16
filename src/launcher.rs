@@ -452,8 +452,26 @@ impl Launcher {
     }
 
     fn deploy(self: &Arc<Self>) -> Result<()> {
-        self.check(false)?;
-        setup::validate_local()
+        let (task, cancel) = self.begin(Operation::Deploy)?;
+        let controller = self.clone();
+        thread::spawn(move || {
+            let result = (|| {
+                let settings = controller
+                    .app
+                    .state::<Arc<crate::settings::Store>>()
+                    .get();
+                setup::deploy_environment(
+                    |update| controller.publish(task, update),
+                    cancel.clone(),
+                    &settings,
+                )?;
+                ensure_not_cancelled(&cancel)?;
+                setup::validate_local()?;
+                Ok(())
+            })();
+            controller.finish(task, result);
+        });
+        Ok(())
     }
 
     fn start(self: &Arc<Self>) -> Result<()> {

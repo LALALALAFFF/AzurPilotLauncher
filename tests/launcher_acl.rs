@@ -15,9 +15,6 @@ const CONTROL: &[&str] = &[
     "launcher_cancel",
     "launcher_back",
     "settings_set",
-    "settings_open_mirror_chyan",
-    "network_diagnose_plan",
-    "network_diagnose_step",
 ];
 const READ: &[&str] = &[
     "launcher_context",

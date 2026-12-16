@@ -275,7 +275,7 @@ export function App({ defaultAccentColor = "#4cc2ff" }: { defaultAccentColor?: s
     mainAction === "launcher_repair"
       ? setDialog("repair")
       : void act(mainAction);
-  const versions = useCoreVersions(!!state?.can_check && !pending, !!state?.can_start, () => void act("launcher_start"));
+  const versions = useCoreVersions(!!state?.can_check && !pending && !state?.deployment_required, !!state?.can_start, () => void act("launcher_start"));
   const MainIcon = mainIcons[mainAction];
   // 空闲态去掉面板卡片，只在右下角保留主操作按钮。
   // 后端运行中不视为空闲：面板承载停止服务与禁用态修复入口。

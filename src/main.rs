@@ -1,11 +1,14 @@
 //! AzurPilot 桌面启动器入口与通用辅助功能。
-//! 本地启动器只检查已有环境，不负责在线部署或自更新。
+//! 本地启动器：首次可下载核心与依赖，之后只做本地启动、可选更新和回退；不提供自更新。
 
 // 在 Windows 上不创建默认控制台窗口
 #![windows_subsystem = "windows"]
 
 /// 开机自启动管理。
 mod autostart;
+mod cancel;
+mod http_client;
+mod task_process;
 /// gui.py 后端子进程的托管（启动、就绪探测、终止等）。
 mod backend;
 /// 后端环境协议的新旧名称与进程归属判断。
@@ -43,6 +46,8 @@ use windows::*;
 mod crash_report;
 /// 首次部署、组件更新与后端配置。
 mod setup;
+mod components;
+mod nodejs;
 /// 窗口工具（控制台附着状态等平台辅助）。
 mod window_util;
 /// 提权 WebView2 的 `<input type="file">` 宿主侧桥接。

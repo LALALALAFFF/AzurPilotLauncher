@@ -19,6 +19,10 @@ splash:
   startup_complete: "起動完了！"
 
 setup:
+  downloading_core_title: "コアソースをダウンロード"
+  downloading_core_detail: "GitHub リポジトリから AzurPilot コアを取得しています。"
+  installing_adb_title: "ADB をインストール"
+  installing_adb_detail: "Android platform-tools をダウンロードしています。"
   preparing_workspace: "ワークスペースを準備中"
   cleaning_cache: "キャッシュをクリーンアップし、ローカル環境を確認中です。"
   checking_env: "ローカル環境を確認中..."
@@ -293,9 +297,9 @@ launcher:
   source_tsinghua: "清華大学"
   source_tencent: "Tencent Cloud"
   source_huawei: "Huawei Cloud"
-  deploy: "再確認"
-  deploy_hint: "ローカルのコアと .venv を用意してください。"
-  deploying: "デプロイ中"
+  deploy: "コアをインストール"
+  deploy_hint: "完全版はオフラインでインストールできます。軽量版はダウンロードが必要です。"
+  deploying: "コアをインストール中"
   deploy_failed: "デプロイに失敗しました"
   deploy_done: "デプロイ完了。起動をクリックしてください。"
   home: "ホーム"

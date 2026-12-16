@@ -19,6 +19,10 @@ splash:
   startup_complete: "启动完成！"
 
 setup:
+  downloading_core_title: "下载核心源码"
+  downloading_core_detail: "正在从你的 GitHub 仓库获取 AzurPilot 核心。"
+  installing_adb_title: "安装 ADB"
+  installing_adb_detail: "正在下载 Android platform-tools。"
   preparing_workspace: "准备工作区"
   cleaning_cache: "正在清理缓存并检查本地环境。"
   checking_env: "检查本地环境中..."
@@ -292,9 +296,9 @@ launcher:
   source_tsinghua: "清华大学"
   source_tencent: "腾讯云"
   source_huawei: "华为云"
-  deploy: "重新检查"
-  deploy_hint: "请准备好本地核心和 .venv，再重新检查。"
-  deploying: "部署中"
+  deploy: "安装核心"
+  deploy_hint: "完整版使用内置核心离线安装，精简版需联网下载。安装后点击直接启动。"
+  deploying: "正在安装核心"
   deploy_failed: "部署失败"
   deploy_done: "部署完成，请点击启动。"
   home: "首页"

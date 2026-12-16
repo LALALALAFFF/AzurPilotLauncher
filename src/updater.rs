@@ -24,3 +24,6 @@ pub(crate) enum UpdateSource {
     Gitcode,
     MirrorChyan,
 }
+
+/// Legacy manifest URL; unused by the local-only build.
+pub(crate) const LAUNCHER_UPDATE_URL: &str = "";
