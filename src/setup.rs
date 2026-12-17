@@ -242,7 +242,7 @@ pub fn deploy_environment(
     build_frontend(&root, &cancel, settings, &mut progress)?;
 
     // 5. ADB 缺失时尝试安装 Android platform-tools（失败不阻断核心启动）。
-    if !venv_bin_dir().join(adb_exe_name()).is_file() {
+    if !adb_installed() {
         progress(SplashUpdate::loading(
             t!("setup.installing_adb_title"),
             t!("setup.installing_adb_detail"),
@@ -648,14 +648,20 @@ fn adb_exe_name() -> &'static str {
     }
 }
 
+fn adb_installed() -> bool {
+    let dir = venv_bin_dir();
+    dir.join(adb_exe_name()).is_file()
+        && (!cfg!(windows) || (dir.join("AdbWinApi.dll").is_file()
+            && dir.join("AdbWinUsbApi.dll").is_file()))
+}
+
 fn install_adb(
     _root: &Path,
     cancel: &Arc<AtomicBool>,
     progress: &mut impl FnMut(SplashUpdate),
 ) -> Result<()> {
     let exe = adb_exe_name();
-    let target = venv_bin_dir().join(exe);
-    if target.is_file() {
+    if adb_installed() {
         return Ok(());
     }
     let url = if cfg!(target_os = "macos") {
@@ -690,10 +696,18 @@ fn install_adb(
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_string();
-        if !name.ends_with(&format!("/{exe}")) {
+        let name = entry.name().rsplit('/').next().unwrap_or_default();
+        let file_name = if name == exe {
+            found = true;
+            exe
+        } else if cfg!(windows) && name.eq_ignore_ascii_case("AdbWinApi.dll") {
+            "AdbWinApi.dll"
+        } else if cfg!(windows) && name.eq_ignore_ascii_case("AdbWinUsbApi.dll") {
+            "AdbWinUsbApi.dll"
+        } else {
             continue;
-        }
+        };
+        let target = venv_bin_dir().join(file_name);
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -704,11 +718,9 @@ fn install_adb(
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&target, fs::Permissions::from_mode(0o755))?;
         }
-        found = true;
-        break;
     }
-    if !found {
-        bail!("platform-tools 压缩包中没有 {exe}");
+    if !found || !adb_installed() {
+        bail!("platform-tools 压缩包中缺少 {exe} 或配套动态库");
     }
     Ok(())
 }
@@ -719,10 +731,29 @@ fn build_frontend(
     settings: &Settings,
     progress: &mut impl FnMut(SplashUpdate),
 ) -> Result<()> {
+    #[cfg(not(windows))]
     let script = "from deploy.frontend import ensure_frontend; ensure_frontend()";
+    // The core's normal runtime uses npm --offline. Only the explicit installer
+    // may populate an empty cache. Keep the core's lock and fingerprint checks.
+    #[cfg(windows)]
+    let script = r#"
+import subprocess
+from deploy import frontend
+
+def install_locked(command, directory, flags, method, registries=None):
+    subprocess.run([*command, 'ci', '--include=dev', '--include=optional',
+                    '--no-audit', '--no-fund', '--prefer-offline', '--offline=false',
+                    '--registry=https://registry.npmjs.org'],
+                   cwd=directory, check=True, timeout=600, **flags)
+
+frontend._install_dependencies = install_locked
+frontend.ensure_frontend()
+"#;
     let make_command = || {
         let mut cmd = Command::new(venv_python());
         cmd.args(["-u", "-c", script]).current_dir(root);
+        #[cfg(windows)]
+        cmd.env("npm_config_cache", root.join("cache/npm"));
         isolate_python_child_environment(&mut cmd);
         cmd
     };
@@ -871,6 +902,6 @@ mod tests {
         .unwrap();
         assert!(dir.join("gui.py").is_file());
         assert!(dir.join("frontend/dist/index.html").is_file());
-        assert!(dir.join(".venv").join("bin").join("python").is_file());
+        assert!(venv_python().is_file());
     }
 }

@@ -1,6 +1,6 @@
 //! Tauri 构建脚本：在编译期固化 Windows 清单与关键构建资源。
 //!
-//! 内嵌 Windows manifest（requireAdministrator 提权、Common-Controls 依赖）；
+//! 内嵌 Windows manifest（asInvoker、Common-Controls 依赖）；
 //! 处理 `AZURPILOT_BOOTSTRAP_UV`（内嵌 uv 引导二进制，未设置时写空占位符、
 //! 运行时回退 `UV` 环境变量或 PATH 中的 uv）、
 //! `AZURPILOT_LAUNCHER_MTLS_IDENTITY_PEM_B64`（mTLS 自更新证书
@@ -77,8 +77,8 @@ fn main() {
     // 必须在 try_build 之前完成，否则构建期配置拿不到替换后的版本。
     inject_webview_user_agent();
 
-    // 内嵌 manifest：requireAdministrator 保证启动器始终以管理员运行，
-    // 以便执行需要提权的安装与修复操作；Common-Controls 6 启用现代视觉
+    // 内嵌 manifest：asInvoker 使用当前用户权限，
+    // 安装和修复均使用用户可写目录；Common-Controls 6 启用现代视觉
     // 样式，确保原生控件外观一致。
     let windows = tauri_build::WindowsAttributes::new().app_manifest(
         r#"
@@ -98,7 +98,7 @@ fn main() {
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>
