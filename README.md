@@ -6,6 +6,10 @@
 
 **全平台原生运行 · 内置 Python 环境零配置 · 一键更新启动 AzurPilot**
 
+**本改版删除云端相关的功能，可以在不联网的情况下启动脚本（游戏你不联网打不开别想了），修改后的仓库**
+
+<a href:"https://github.com/LALALALAFFF/AzurPilot">AzurPilot</a>
+
 全功能《碧蓝航线》自动化助手 [AzurPilot](https://github.com/wess09/AzurPilot)（基于 [AzurLaneAutoScript](https://github.com/LmeSzinc/AzurLaneAutoScript)）的跨平台桌面启动器，基于 Tauri 2 + Rust 构建，支持 Windows / macOS / Linux。
 
 <p align="center">
