@@ -35,8 +35,12 @@ def versions():
 
 
 def require_clean_checkout():
-    if git('status', '--porcelain'):
-        raise RuntimeError('请先提交或暂存到 stash，再切换版本')
+    tracked = git('status', '--porcelain', '--untracked-files=no')
+    others = git('ls-files', '--others', '--exclude-standard', '--', '.',
+                 ':(exclude,glob)config/import/*.json', ':(exclude,glob)config/*.json.bak-adb')
+    if tracked or others:
+        paths = '、'.join((tracked or others).splitlines()[:3])
+        raise RuntimeError(f'请先提交或暂存到 stash，再切换版本（{paths}）')
     branch = git('branch', '--show-current')
     if branch and branch != BRANCH:
         raise RuntimeError('请先切换到 ' + BRANCH)

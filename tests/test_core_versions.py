@@ -36,6 +36,10 @@ class Versions(unittest.TestCase):
             new = self.commit("new")
             self.git("update-ref", "refs/azurpilot/candidate", new)
             self.git("checkout", "master")
+            folder = self.root / "config/import"
+            folder.mkdir(parents=True)
+            (folder / "profile.json").write_text("{}")
+            (folder.parent / "profile.json.bak-adb").touch()
             self.assertFalse(self.run_action("history")["choices"])
             self.assertEqual(self.run_action("check")["choices"][0]["sha"], new)
             self.assertEqual(self.git("rev-parse", "HEAD"), old)
